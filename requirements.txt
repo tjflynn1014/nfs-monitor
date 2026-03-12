@@ -1,0 +1,3 @@
+# NFS Monitor — Python dependencies
+# Only one external dependency; everything else uses stdlib.
+pyyaml>=6.0

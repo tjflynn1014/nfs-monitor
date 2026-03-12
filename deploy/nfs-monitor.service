@@ -1,0 +1,28 @@
+[Unit]
+Description=NFS Monitor — PowerScale NFSv3 Client Diagnostics Daemon
+Documentation=https://github.com/your-org/nfs-monitor
+After=network-online.target remote-fs.target nfs-client.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nfs-monitor daemon -c /etc/nfs-monitor/config.yaml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10
+StartLimitIntervalSec=300
+StartLimitBurst=5
+User=root
+Group=root
+ProtectSystem=strict
+ReadWritePaths=/var/log/nfs-monitor /var/run
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nfs-monitor
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

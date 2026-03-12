@@ -1,0 +1,17 @@
+# Logrotate configuration for NFS Client Monitor
+# Place at: /etc/logrotate.d/nfs-monitor
+
+/var/log/nfs-monitor/nfs-monitor.json {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 root root
+    sharedscripts
+    postrotate
+        # Signal the daemon to reopen log handles
+        systemctl reload nfs-monitor.service 2>/dev/null || true
+    endscript
+}

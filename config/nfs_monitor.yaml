@@ -1,0 +1,174 @@
+# =============================================================================
+# NFS Client Monitor — Configuration
+# PowerScale (OneFS) NFS Client-Side Diagnostics (v3 / v4.0 / v4.1 / v4.2 / RDMA)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Daemon settings
+# -----------------------------------------------------------------------------
+daemon:
+  # Polling interval in seconds. Recommended: 60 for production, 30 for
+  # active troubleshooting. Minimum: 10. Maximum: 600.
+  poll_interval_seconds: 60
+
+  # PID file for daemon mode
+  pid_file: /var/run/nfs-monitor.pid
+
+  # Graceful shutdown timeout (seconds)
+  shutdown_timeout: 10
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  # Directory for structured JSON log files
+  log_dir: /var/log/nfs-monitor
+
+  # Current log filename
+  log_file: nfs-monitor.json
+
+  # Severity threshold: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  level: INFO
+
+  # Max size per log file before rotation (bytes). Default: 50 MB
+  max_bytes: 52428800
+
+  # Number of rotated log files to retain
+  backup_count: 10
+
+  # Also emit to stderr when running in foreground (daemon=false)
+  stderr_echo: true
+
+# -----------------------------------------------------------------------------
+# Collector toggles — enable/disable individual collectors
+# -----------------------------------------------------------------------------
+collectors:
+  mount_health:
+    enabled: true
+    # Detect mount option drift from expected baseline
+    # Expected options per mount can be defined in mount_baselines below
+    check_option_drift: true
+
+  rpc_stats:
+    enabled: true
+    # Alert if retransmit rate exceeds this percentage over the polling window
+    retransmit_pct_threshold: 5.0
+    # Alert if timeout count increases by more than this per interval
+    timeout_delta_threshold: 10
+
+  io_latency:
+    enabled: true
+    # Perform a lightweight stat() probe on each mount
+    # Threshold in milliseconds — above this triggers a WARNING
+    warning_ms: 500
+    # Above this triggers an ERROR
+    error_ms: 2000
+    # Timeout for the probe in seconds
+    probe_timeout: 5
+    # Optional: create a small test file (requires write permission)
+    # If false, only stat() is used (read-only, always safe)
+    write_probe: false
+
+  kernel_log:
+    enabled: true
+    # How many lines of dmesg to tail per cycle
+    dmesg_tail_lines: 200
+    # Patterns to match (case-insensitive). These cover common NFS error
+    # signatures from the Linux NFS client for both NFSv3 and NFSv4.x.
+    patterns:
+      # General NFS errors (v3 and v4)
+      - "nfs.*server.*not responding"
+      - "nfs.*stale file handle"
+      - "nfs.*operation not permitted"
+      - "nfs.*permission denied"
+      - "nfs.*getattr"
+      - "nfs.*timed out"
+      - "nfs.*retrans"
+      - "RPC.*timeout"
+      - "rpc_task.*timed out"
+      - "nfs.*EIO"
+      - "nfs.*ESTALE"
+      - "nfs.*access denied"
+      # NFSv4 delegation issues
+      - "NFS.*delegation.*recalled"
+      - "NFS.*delegation.*revoked"
+      - "NFS.*returning delegation"
+      # NFSv4 lease expiry
+      - "NFS.*lease.*expired"
+      - "nfs4.*state.*expired"
+      # NFSv4.1+ session and slot errors
+      - "NFS.*session.*reset"
+      - "NFS.*session.*not found"
+      - "NFS.*slot.*table"
+      - "NFS.*sequence.*error"
+      # NFSv4 state recovery
+      - "NFS.*state.*reclaim"
+      - "NFS.*state.*recovery"
+      # NFS over RDMA (NFSoRDMA / xprtrdma)
+      - "xprtrdma.*"
+      - "rpcrdma.*"
+      - "RPC.*RDMA.*disconnect"
+      - "RPC.*RDMA.*transport"
+      - "svcrdma.*"
+
+  network:
+    enabled: true
+    # TCP connect timeout to NFS port per server (seconds)
+    connect_timeout: 3
+    # Ports to probe. Port 111 (portmapper) is automatically skipped
+    # for servers that only have NFSv4 mounts. Port 2049 is skipped
+    # for RDMA-only servers (probed on rdma_port instead).
+    ports:
+      - 2049
+      - 111
+    # NFS/RDMA port. Automatically probed when RDMA mounts are detected.
+    rdma_port: 20049
+
+  permission_errors:
+    enabled: true
+    # Monitor /var/log/messages or journald for access-denied patterns
+    log_source: journald  # "journald" or "syslog"
+    lookback_seconds: 120
+
+# -----------------------------------------------------------------------------
+# Mount baselines — optional per-mount expected configuration
+# Used by mount_health collector to detect option drift
+# Key is the mount point path; value is a dict of expected options.
+# -----------------------------------------------------------------------------
+mount_baselines: {}
+  # Example:
+  # /mnt/data:
+  #   vers: "3"
+  #   proto: "tcp"
+  #   rsize: "1048576"
+  #   wsize: "1048576"
+  #   hard: true
+  #   intr: false
+  # /mnt/home:
+  #   vers: "4.1"
+  #   proto: "tcp"
+  #   sec: "krb5"
+  # /mnt/fast:
+  #   vers: "4.1"
+  #   proto: "rdma"
+  #   port: "20049"
+
+# -----------------------------------------------------------------------------
+# OneFS API (future plugin) — reserved, not yet active
+# -----------------------------------------------------------------------------
+onefs_api:
+  enabled: false
+  # base_url: https://powerscale.example.com:8080
+  # username: monitor_svc
+  # password_env: ONEFS_MONITOR_PASSWORD   # read from env var
+  # verify_ssl: true
+  # timeout: 10
+
+# -----------------------------------------------------------------------------
+# Alert thresholds — global severity escalation
+# -----------------------------------------------------------------------------
+alerts:
+  # How many consecutive errors on a single mount before escalating to CRITICAL
+  escalation_count: 3
+  # Cooldown: suppress duplicate alerts for the same issue within this window (seconds)
+  cooldown_seconds: 300
